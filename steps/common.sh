@@ -104,6 +104,13 @@ function setup_claude_code() {
         mv "$HOME/.claude.json.tmp" "$HOME/.claude.json"
     fi
 
+    # Never credit Claude as an author (commits, PRs, comments...): the
+    # attribution setting below only removes the trailer Claude Code adds itself
+    link_config claude/ATTRIBUTION.md "$HOME/.claude/ATTRIBUTION.md"
+    touch "$HOME/.claude/CLAUDE.md"
+    grep -qxF '@ATTRIBUTION.md' "$HOME/.claude/CLAUDE.md" \
+        || printf '\n@ATTRIBUTION.md\n' >> "$HOME/.claude/CLAUDE.md"
+
     # Status line, notifications, no Claude attribution in commits/PRs
     jq '. + {
         statusLine: {type: "command", command: "bash ~/.claude/statusline.sh", refreshInterval: 600},
