@@ -140,6 +140,38 @@ function install_cork() {
     "$HOME/.local/bin/cork-update"
 }
 
+# build_notifier_app <app> <bundle id> <name> <icon png>
+# macOS takes a notification's icon from the app that sends it: a copy of
+# terminal-notifier with its own bundle id, name and icon shows as <name>
+function build_notifier_app() {
+    local app=$1 bundle_id=$2 name=$3 icon=$4
+    local iconset size
+
+    brew_install terminal-notifier
+    rm -rf "${app}"
+    mkdir -p "$(dirname "${app}")"
+    ditto "$(brew --prefix terminal-notifier)/terminal-notifier.app" "${app}"
+
+    iconset="$(mktemp -d)/${bundle_id}.iconset"
+    mkdir -p "${iconset}"
+    for size in 16 32 128 256 512; do
+        sips -z "${size}" "${size}" "${icon}" --out "${iconset}/icon_${size}x${size}.png" > /dev/null
+        sips -z "$((size * 2))" "$((size * 2))" "${icon}" --out "${iconset}/icon_${size}x${size}@2x.png" > /dev/null
+    done
+    rm -f "${app}/Contents/Resources/"*.icns
+    iconutil -c icns "${iconset}" -o "${app}/Contents/Resources/Notifier.icns"
+    rm -rf "$(dirname "${iconset}")"
+
+    /usr/libexec/PlistBuddy \
+        -c "Set :CFBundleIdentifier ${bundle_id}" \
+        -c "Set :CFBundleName ${name}" \
+        -c 'Set :CFBundleIconFile Notifier' \
+        -c "Add :CFBundleDisplayName string ${name}" \
+        "${app}/Contents/Info.plist"
+    codesign --force --deep --sign - "${app}"
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "${app}"
+}
+
 # Checks every 6 hours for Homebrew and Cork updates (LaunchAgent) and sends
 # a macOS notification
 function setup_update_checks() {
@@ -148,38 +180,9 @@ function setup_update_checks() {
     link_config updates/cork-update.sh "$HOME/.local/bin/cork-update"
     link_config updates/brew-check.sh "$HOME/.local/bin/brew-check"
 
-    # macOS takes a notification's icon from the app that sends it: a copy of
-    # terminal-notifier with its own bundle id, name and icon shows as "Homebrew"
     echo_info " - Notifier Homebrew.app"
-    brew_install terminal-notifier
     local app="$HOME/Library/Application Support/brew-notifier/Homebrew.app"
-    local info="${app}/Contents/Info.plist"
-    local iconset
-    rm -rf "${app}"
-    mkdir -p "$(dirname "${app}")"
-    ditto "$(brew --prefix terminal-notifier)/terminal-notifier.app" "${app}"
-
-    iconset="$(mktemp -d)/Homebrew.iconset"
-    mkdir -p "${iconset}"
-    local size
-    for size in 16 32 128 256 512; do
-        sips -z "${size}" "${size}" "${DOTFILES_CONFIG_DIR}/updates/homebrew-icon.png" \
-            --out "${iconset}/icon_${size}x${size}.png" > /dev/null
-        sips -z "$((size * 2))" "$((size * 2))" "${DOTFILES_CONFIG_DIR}/updates/homebrew-icon.png" \
-            --out "${iconset}/icon_${size}x${size}@2x.png" > /dev/null
-    done
-    rm -f "${app}/Contents/Resources/"*.icns
-    iconutil -c icns "${iconset}" -o "${app}/Contents/Resources/Homebrew.icns"
-    rm -rf "$(dirname "${iconset}")"
-
-    /usr/libexec/PlistBuddy \
-        -c 'Set :CFBundleIdentifier local.brew-notifier' \
-        -c 'Set :CFBundleName Homebrew' \
-        -c 'Set :CFBundleIconFile Homebrew' \
-        -c 'Add :CFBundleDisplayName string Homebrew' \
-        "${info}"
-    codesign --force --deep --sign - "${app}"
-    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "${app}"
+    build_notifier_app "${app}" local.brew-notifier Homebrew "${DOTFILES_CONFIG_DIR}/updates/homebrew-icon.png"
 
     # The first notification asks for permission: do it now rather than from the LaunchAgent
     echo_warning "→ Allow notifications from « Homebrew » if macOS asks."

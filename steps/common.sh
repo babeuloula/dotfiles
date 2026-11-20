@@ -91,17 +91,32 @@ function setup_claude_code() {
             "Icon=$HOME/.claude/icon.png" 'Exec=claude' 'NoDisplay=true' \
             > "$HOME/.local/share/applications/claude-code.desktop"
     fi
+    if is_macos; then
+        build_notifier_app "$HOME/Library/Application Support/claude-notifier/Claude Code.app" \
+            local.claude-notifier "Claude Code" "${DOTFILES_CONFIG_DIR}/claude/icon.png"
+        echo_warning "→ Allow notifications from « Claude Code » if macOS asks, and let it control iTerm2 on the first click."
+    fi
+
+    # notify.sh replaces the notification Claude Code sends through the
+    # terminal (iTerm2 shows one per finished task)
+    if [[ -f "$HOME/.claude.json" ]]; then
+        jq '.preferredNotifChannel = "notifications_disabled"' "$HOME/.claude.json" > "$HOME/.claude.json.tmp"
+        mv "$HOME/.claude.json.tmp" "$HOME/.claude.json"
+    fi
 
     # Status line, notifications, no Claude attribution in commits/PRs
     jq '. + {
         statusLine: {type: "command", command: "bash ~/.claude/statusline.sh", refreshInterval: 600},
         attribution: {commit: "", pr: "", sessionUrl: false}
-    } | .hooks = ((.hooks // {}) + {
-        Stop: [{hooks: [{type: "command", command: "bash ~/.claude/notify.sh done", async: true}]}],
-        Notification: [{
-            matcher: "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
-            hooks: [{type: "command", command: "bash ~/.claude/notify.sh waiting", async: true}]
-        }]
+    }
+    # Replaces only the notify.sh hooks, keeping the others (iTerm2 cc-status...)
+    | def notify($event; $entry):
+        .hooks[$event] = [$entry] + ((.hooks[$event] // [])
+            | map(select(all(.hooks[]?; (.command // "") | contains("notify.sh") | not))));
+    notify("Stop"; {hooks: [{type: "command", command: "bash ~/.claude/notify.sh done", async: true}]})
+    | notify("Notification"; {
+        matcher: "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input",
+        hooks: [{type: "command", command: "bash ~/.claude/notify.sh waiting", async: true}]
     })' "${settings}" > "${settings}.tmp"
     mv "${settings}.tmp" "${settings}"
 }
