@@ -55,7 +55,6 @@ function install_brew_packages() {
         stats \
         steam \
         termius \
-        thaw \
         visual-studio-code \
         vlc \
         mnapoli/tap/promptedit \
