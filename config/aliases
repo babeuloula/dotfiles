@@ -14,7 +14,7 @@ alias c="clear"
 alias dl="cd ~/Téléchargements"
 alias g="git"
 alias h="history"
-alias w="cd ~/Web"
+alias dev="cd ~/Dev"
 
 # Git
 alias gl="g l" # git log
