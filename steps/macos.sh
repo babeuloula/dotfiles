@@ -45,7 +45,6 @@ function install_brew_packages() {
         insomnia \
         iterm2 \
         kdrive \
-        launchos \
         ngrok \
         pearcleaner \
         phpstorm \
