@@ -25,6 +25,9 @@ function setup_zsh() {
         brew_install --cask font-hack-nerd-font
     fi
 
+    # Projects folder, reached with the `dev` alias
+    mkdir -p "$HOME/Dev"
+
     link_config aliases "$HOME/.aliases"
     link_config dockerfunc "$HOME/.dockerfunc"
     link_config functions "$HOME/.functions"
