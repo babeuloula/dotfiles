@@ -56,6 +56,7 @@ function install_brew_packages() {
         termius \
         visual-studio-code \
         vlc \
+        babeuloula/tap/keepawake \
         mnapoli/tap/promptedit \
         TheBoredTeam/boring-notch/boring-notch
 
